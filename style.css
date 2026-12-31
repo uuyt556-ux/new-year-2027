@@ -644,21 +644,30 @@ body::after {
 
 /* ---------- narrow phones ---------- */
 @media (max-width: 720px) {
-  .balloon { right: 3vw; top: 15%; width: 88px; }
+  .balloon { right: 3vw; top: 13%; width: 88px; }
   .balloon-body { width: 84px; height: 97px; }
   .balloon-year { font-size: 21px; }
   .balloon-string { width: 30px; height: 62px; }
   .balloon-badge { padding: 4px 10px 5px; max-width: 92px; }
   .balloon-badge b { font-size: 12.5px; max-width: 80px; }
   .balloon-badge small { font-size: 9.5px; }
-  .card { padding: 13px 14px 9px; border-radius: 20px; max-height: 57dvh; }
-  .card-msg { font-size: 15px; }
+  .card { padding: 11px 14px 8px; border-radius: 20px; max-height: 61dvh; }
+  .card-msg { font-size: 15px; margin: 5px 0 8px; }
+  .card-actions { margin-bottom: 7px; }
+  #reburst { padding: 7px 16px; }
+  .divider { margin: 8px 2px 9px; }
+  .maker h2 { margin-bottom: 6px; }
+  .name-input { height: 40px; }
+  .chips { margin: 6px 0; }
+  #msgInput { min-height: 50px; padding: 8px 11px; }
+  .form-actions { margin-top: 7px; }
+  .mini-links { margin: 9px 0 6px; gap: 6px; }
   .star-btn { bottom: max(7dvh, 54px); }
   .star-wrap { width: 94px; height: 94px; }
   .star-svg { width: 60px; height: 60px; }
   .star-label { font-size: 14px; }
   .sound-btn { width: 38px; height: 38px; font-size: 16px; }
-  .search-cta { font-size: 13px; padding: 9px 15px; }
+  .search-cta { font-size: 13px; padding: 8px 15px; margin: 2px auto 7px; }
 }
 
 /* very short landscape phones */
