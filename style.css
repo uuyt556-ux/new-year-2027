@@ -12,6 +12,7 @@
   --panel: rgba(14, 19, 48, .9);
   --line: rgba(255, 220, 140, .32);
   --font: "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", "맑은 고딕", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --letter-font: "Nanum Myeongjo", "Gowun Batang", "Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "Batang", "바탕", "AppleMyungjo", Georgia, "Times New Roman", serif;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -376,17 +377,79 @@ body::after {
   letter-spacing: -.1px;
 }
 .card-head span { font-weight: 900; color: #ffe9b8; }
-.card-msg {
-  margin: 7px 0 10px;
+/* ---------- letter box : the new-year greeting reads like a letter ---------- */
+.letter {
+  position: relative;
+  margin: 10px 0 12px;
+  padding: 22px 20px 15px;
+  border-radius: 18px;
   text-align: center;
-  font-size: 16px;
-  line-height: 1.55;
-  font-weight: 800;
-  color: #fff8e8;
+  background:
+    radial-gradient(120% 110% at 50% 0%, rgba(255, 226, 156, .20) 0%, rgba(255, 226, 156, 0) 62%),
+    linear-gradient(160deg, rgba(94, 66, 26, .52) 0%, rgba(44, 34, 48, .68) 46%, rgba(17, 20, 52, .84) 100%);
+  border: 1px solid rgba(255, 221, 146, .6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 210, .32),
+    0 12px 30px rgba(0, 0, 0, .42),
+    0 0 36px rgba(255, 190, 80, .16);
+}
+.letter::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 226, 158, .26);
+  pointer-events: none;
+}
+.letter::after {
+  content: "✦";
+  position: absolute;
+  top: -11px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-size: 10px;
+  line-height: 1;
+  color: #ffe9a8;
+  background: radial-gradient(circle at 35% 28%, #5c4720 0%, #221f3d 72%);
+  border: 1px solid rgba(255, 222, 148, .72);
+  box-shadow: 0 0 12px rgba(255, 190, 80, .5), inset 0 1px 0 rgba(255, 240, 200, .4);
+  pointer-events: none;
+}
+.card-msg {
+  position: relative;
+  margin: 0;
+  text-align: center;
+  font-family: var(--letter-font);
+  font-size: clamp(1.25rem, 4.8vw, 1.55rem);
+  line-height: 1.62;
+  font-weight: 700;
+  letter-spacing: -.01em;
+  color: #fff8e4;
   word-break: keep-all;
+  overflow-wrap: break-word;
   white-space: pre-wrap;
   text-wrap: balance;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, .45);
+  text-shadow: 0 1px 0 rgba(92, 58, 12, .5), 0 2px 12px rgba(0, 0, 0, .55), 0 0 24px rgba(255, 196, 96, .22);
+}
+.card-msg.is-long { font-size: clamp(1.05rem, 4vw, 1.3rem); line-height: 1.55; }
+.letter-sign {
+  position: relative;
+  margin: 12px 2px 0 0;
+  text-align: right;
+  font-family: var(--letter-font);
+  font-size: clamp(0.9rem, 3.2vw, 1.02rem);
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: #f8d894;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .5);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .card-actions { display: flex; justify-content: center; margin-bottom: 10px; }
 #reburst {
@@ -652,7 +715,10 @@ body::after {
   .balloon-badge b { font-size: 12.5px; max-width: 80px; }
   .balloon-badge small { font-size: 9.5px; }
   .card { padding: 11px 14px 8px; border-radius: 20px; max-height: 61dvh; }
-  .card-msg { font-size: 15px; margin: 5px 0 8px; }
+  .letter { margin: 8px 0 10px; padding: 17px 14px 11px; border-radius: 16px; }
+  .letter::before { inset: 4px; border-radius: 12px; }
+  .letter::after { top: -10px; width: 20px; height: 20px; font-size: 9px; }
+  .letter-sign { margin-top: 10px; font-size: 0.92rem; }
   .card-actions { margin-bottom: 7px; }
   #reburst { padding: 7px 16px; }
   .divider { margin: 8px 2px 9px; }

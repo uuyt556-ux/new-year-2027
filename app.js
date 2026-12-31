@@ -54,6 +54,7 @@
   var cardEl = $('card');
   var cardFrom = $('cardFrom');
   var cardMsg = $('cardMsg');
+  var cardSign = $('cardSign');
   var reburstBtn = $('reburst');
   var nameInput = $('nameInput');
   var msgInput = $('msgInput');
@@ -83,7 +84,9 @@
   topName.textContent = sender;
   balloonName.textContent = sender;
   cardFrom.textContent = sender;
+  cardSign.textContent = sender;
   cardMsg.textContent = message;
+  cardMsg.classList.toggle('is-long', Array.from(message).length > 72);
   document.title = sender + '님이 보낸 2027 새해 깜짝 선물 🎆';
   msgInput.value = PRESETS.default;
 

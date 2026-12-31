@@ -24,7 +24,7 @@
 <title>2027 새해 깜짝 선물 🎆</title>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon.svg">
-<link rel="stylesheet" href="./style.css?v=1.0.4">
+<link rel="stylesheet" href="./style.css?v=1.0.5">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -75,7 +75,10 @@
 
 <section id="card" class="card" aria-label="2027 새해 인사 카드">
   <p class="card-head">💌 <span id="cardFrom">이원철</span>님의 새해 인사</p>
-  <p class="card-msg" id="cardMsg"></p>
+  <div class="letter" aria-label="새해 인사 편지">
+    <p class="card-msg" id="cardMsg"></p>
+    <p class="letter-sign">— <span id="cardSign">이원철</span> 드림</p>
+  </div>
   <div class="card-actions"><button id="reburst" type="button">🎆 다시 터뜨리기</button></div>
   <div class="divider"></div>
 
@@ -113,6 +116,6 @@
 
 <noscript><div class="noscript">이 페이지는 JavaScript가 필요해요. 브라우저에서 JavaScript를 켜고 다시 열어 주세요 🎆</div></noscript>
 
-<script src="./app.js?v=1.0.4" defer></script>
+<script src="./app.js?v=1.0.5" defer></script>
 </body>
 </html>
