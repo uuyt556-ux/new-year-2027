@@ -1,6 +1,6 @@
 /* ============================================================
    2027 새해 깜짝 선물 — 원철프로그램연구소
-   Pure Canvas 2D + CSS + Web Audio synthesis. No external libraries.
+   Pure Canvas 2D + CSS + cinematic Web Audio synthesis. No external libraries.
    ============================================================ */
 (function () {
   'use strict';
@@ -87,130 +87,352 @@
   document.title = sender + '님이 보낸 2027 새해 깜짝 선물 🎆';
   msgInput.value = PRESETS.default;
 
-  // ---------------------------------------------------------- Sound (Web Audio synthesis)
+  // ---------------------------------------------------------- Sound (cinematic Web Audio synthesis)
+  // Zero audio files: every effect is synthesized with a convolution reverb hall,
+  // a master compressor, pink/brown noise layers and FM glass/harp bells. No square/saw beeps.
   var Sound = (function () {
-    var ac = null, master = null, noiseBuf = null;
+    var AC = window.AudioContext || window.webkitAudioContext;
+    var ac = null, master = null, comp = null, dry = null, wet = null, revIn = null;
+    var whiteBuf = null, pinkBuf = null, brownBuf = null;
     var enabled = true, popAt = -1, launchAt = -1;
+    var played = { chime: 0, tick: 0, boom: 0, fanfare: 0, launch: 0, pop: 0, click: 0, error: 0 };
+
+    // pitch table (Hz)
+    var F2 = 87.31, F3 = 174.61, F4 = 349.23, G3 = 196.00, A3 = 220.00;
+    var C3 = 130.81, C4 = 261.63, D4 = 293.66, E4 = 329.63, G4 = 392.00, B4 = 493.88;
+    var C5 = 523.25, D5 = 587.33, E5 = 659.25, F5 = 698.46, G5 = 783.99, A5 = 880.00, B5 = 987.77;
+    var C6 = 1046.50, D6 = 1174.66, E6 = 1318.51, G6 = 1567.98, A6 = 1760.00, B6 = 1975.53;
+    var C7 = 2093.00, D7 = 2349.32, E7 = 2637.02, G7 = 3135.96;
+
+    function makeImpulse(dur, decay) {
+      var sr = ac.sampleRate, len = Math.max(1, Math.floor(sr * dur));
+      var buf = ac.createBuffer(2, len, sr);
+      var pre = Math.floor(sr * 0.02);
+      var peak = 0.0001;
+      for (var ch = 0; ch < 2; ch++) {
+        var d = buf.getChannelData(ch);
+        var lp = 0;
+        var rnd = mulberry32(ch ? 0x51ed270b : 0x243f6a88);
+        for (var i = pre; i < len; i++) {
+          var t = (i - pre) / (len - pre);
+          var env = Math.pow(1 - t, 2.4) * Math.exp(-t * decay);
+          // the tail gets darker as it decays (air absorption in a night sky)
+          var a = 0.6 - 0.5 * t;
+          var w = rnd() * 2 - 1;
+          lp += a * (w - lp);
+          d[i] = lp * env;
+        }
+        // sparse early reflections
+        for (var k = 0; k < 12; k++) {
+          var pos = pre + Math.floor(sr * (0.006 + rnd() * 0.08));
+          if (pos < len) d[pos] += (rnd() * 2 - 1) * 0.35;
+        }
+        for (var j = 0; j < len; j++) { var v = d[j] < 0 ? -d[j] : d[j]; if (v > peak) peak = v; }
+      }
+      var norm = 0.8 / peak;
+      for (var c2 = 0; c2 < 2; c2++) {
+        var dd = buf.getChannelData(c2);
+        for (var n = 0; n < len; n++) dd[n] *= norm;
+      }
+      return buf;
+    }
+
+    function makeNoise(type, dur) {
+      var sr = ac.sampleRate, len = Math.max(1, Math.floor(sr * dur));
+      var buf = ac.createBuffer(1, len, sr), d = buf.getChannelData(0);
+      var b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0, br = 0;
+      for (var i = 0; i < len; i++) {
+        var w = Math.random() * 2 - 1;
+        if (type === 'pink') {
+          b0 = 0.99886 * b0 + w * 0.0555179; b1 = 0.99332 * b1 + w * 0.0750759;
+          b2 = 0.96900 * b2 + w * 0.1538520; b3 = 0.86650 * b3 + w * 0.3104856;
+          b4 = 0.55000 * b4 + w * 0.5329522; b5 = -0.7616 * b5 - w * 0.0168980;
+          d[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362) * 0.11;
+          b6 = w * 0.115926;
+        } else if (type === 'brown') {
+          br = (br + 0.02 * w) / 1.02; d[i] = br * 3.5;
+        } else {
+          d[i] = w;
+        }
+      }
+      return buf;
+    }
 
     function ensure() {
       if (ac) return true;
-      var AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return false;
       try {
         ac = new AC();
+        comp = ac.createDynamicsCompressor();
+        comp.threshold.value = -15; comp.knee.value = 24; comp.ratio.value = 3.2;
+        comp.attack.value = 0.006; comp.release.value = 0.24;
         master = ac.createGain();
-        master.gain.value = enabled ? 0.5 : 0.0001;
-        master.connect(ac.destination);
-        var len = Math.floor(ac.sampleRate * 1.0);
-        noiseBuf = ac.createBuffer(1, len, ac.sampleRate);
-        var d = noiseBuf.getChannelData(0);
-        for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+        master.gain.value = enabled ? 0.9 : 0.0001;
+        master.connect(comp); comp.connect(ac.destination);
+
+        dry = ac.createGain(); dry.gain.value = 1; dry.connect(master);
+
+        // convolution reverb hall (3.6s night-sky tail)
+        revIn = ac.createConvolver();
+        revIn.buffer = makeImpulse(3.6, 2.3);
+        var revHP = ac.createBiquadFilter(); revHP.type = 'highpass'; revHP.frequency.value = 230;
+        var revLP = ac.createBiquadFilter(); revLP.type = 'lowpass'; revLP.frequency.value = 6800;
+        wet = ac.createGain(); wet.gain.value = 0.75;
+        revIn.connect(revHP); revHP.connect(revLP); revLP.connect(wet); wet.connect(master);
+
+        whiteBuf = makeNoise('white', 2.0);
+        pinkBuf = makeNoise('pink', 3.0);
+        brownBuf = makeNoise('brown', 3.0);
       } catch (e) { ac = null; return false; }
       return true;
     }
-    function resume() { if (ac && ac.state === 'suspended') { try { ac.resume(); } catch (e) {} } }
+    function resume() {
+      if (ac && ac.state === 'suspended') { try { var p = ac.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    }
     function setEnabled(v) {
       enabled = !!v;
-      if (ac && master) { try { master.gain.setTargetAtTime(enabled ? 0.5 : 0.0001, ac.currentTime, 0.02); } catch (e) {} }
+      if (ac && master) {
+        try {
+          var t = ac.currentTime;
+          master.gain.cancelScheduledValues(t);
+          master.gain.setTargetAtTime(enabled ? 0.9 : 0.0001, t, 0.025);
+        } catch (e) {}
+      }
     }
-    function note(freq, dur, o) {
-      if (!enabled || !ensure()) return;
+
+    // connect a voice to the dry bus and (optionally) to the reverb send
+    function out(node, reverb, pan) {
+      var tail = node;
+      if (pan && ac.createStereoPanner) {
+        try { var pn = ac.createStereoPanner(); pn.pan.value = clamp(pan, -1, 1); node.connect(pn); tail = pn; } catch (e) {}
+      }
+      tail.connect(dry);
+      if (reverb > 0) {
+        var s = ac.createGain(); s.gain.value = reverb;
+        tail.connect(s); s.connect(revIn);
+      }
+    }
+
+    // sustained oscillator voice (pad / sub / soft tap body)
+    function tone(freq, dur, o) {
+      if (!ensure()) return;
       o = o || {};
       var t0 = ac.currentTime + (o.when || 0);
       try {
         var osc = ac.createOscillator(), g = ac.createGain();
         osc.type = o.type || 'sine';
         osc.frequency.setValueAtTime(freq, t0);
-        if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t0 + dur);
-        var gain = o.gain == null ? 0.15 : o.gain;
-        var att = o.attack || 0.006;
+        if (o.slide) osc.frequency.exponentialRampToValueAtTime(Math.max(20, o.slide), t0 + (o.slideDur || dur));
+        if (o.detune) osc.detune.value = o.detune;
+        var gain = o.gain == null ? 0.1 : o.gain;
+        var att = o.attack == null ? 0.008 : o.attack;
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + att);
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + att);
+        if (o.hold != null && o.hold > att) g.gain.setValueAtTime(Math.max(0.0002, gain), t0 + o.hold);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        osc.connect(g); g.connect(master);
-        osc.start(t0); osc.stop(t0 + dur + 0.06);
+        var tail = osc;
+        if (o.lp) {
+          var f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = o.q || 0.4;
+          f.frequency.setValueAtTime(o.lp, t0);
+          if (o.lpTo) f.frequency.exponentialRampToValueAtTime(o.lpTo, t0 + dur);
+          osc.connect(f); tail = f;
+        }
+        tail.connect(g);
+        out(g, o.reverb == null ? 0 : o.reverb, o.pan || 0);
+        osc.start(t0); osc.stop(t0 + dur + 0.08);
       } catch (e) {}
     }
+
+    // filtered noise voice (white / pink / brown)
     function noise(dur, o) {
-      if (!enabled || !ensure()) return;
+      if (!ensure()) return;
       o = o || {};
       var t0 = ac.currentTime + (o.when || 0);
       try {
-        var src = ac.createBufferSource(); src.buffer = noiseBuf; src.loop = true;
-        var flt = ac.createBiquadFilter(); flt.type = o.type || 'lowpass';
-        flt.Q.value = o.q == null ? 0.9 : o.q;
-        flt.frequency.setValueAtTime(Math.max(40, o.f0 || 3000), t0);
-        flt.frequency.exponentialRampToValueAtTime(Math.max(40, o.f1 || 300), t0 + dur);
+        var src = ac.createBufferSource();
+        src.buffer = o.buf === 'pink' ? pinkBuf : o.buf === 'brown' ? brownBuf : whiteBuf;
+        src.loop = true;
+        var flt = ac.createBiquadFilter();
+        flt.type = o.type || 'bandpass';
+        flt.Q.value = o.q == null ? 1 : o.q;
+        flt.frequency.setValueAtTime(Math.max(30, o.f0 || 1200), t0);
+        if (o.f1) flt.frequency.exponentialRampToValueAtTime(Math.max(30, o.f1), t0 + dur);
         var g = ac.createGain();
-        var gain = o.gain == null ? 0.12 : o.gain;
+        var gain = o.gain == null ? 0.1 : o.gain;
+        var att = o.attack == null ? 0.01 : o.attack;
         g.gain.setValueAtTime(0.0001, t0);
-        g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain), t0 + (o.attack || 0.008));
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + att);
         g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-        src.connect(flt); flt.connect(g); g.connect(master);
-        src.start(t0, Math.random() * 0.4); src.stop(t0 + dur + 0.05);
+        src.connect(flt); flt.connect(g);
+        out(g, o.reverb == null ? 0 : o.reverb, o.pan || 0);
+        src.start(t0, Math.random() * 1.4); src.stop(t0 + dur + 0.06);
       } catch (e) {}
     }
+
+    // FM bell: harmonic ratio ≈ harp/glass bell, inharmonic ratio = crystal sparkle
+    function bell(freq, o) {
+      if (!ensure()) return;
+      o = o || {};
+      var t0 = ac.currentTime + (o.when || 0);
+      var dur = o.dur || 2.2;
+      var gain = o.gain == null ? 0.08 : o.gain;
+      var ratio = o.ratio || 2.0;
+      var idx = o.index == null ? 2.0 : o.index;
+      try {
+        var car = ac.createOscillator(); car.type = 'sine'; car.frequency.value = freq;
+        var mod = ac.createOscillator(); mod.type = 'sine'; mod.frequency.value = freq * ratio;
+        var modG = ac.createGain();
+        modG.gain.setValueAtTime(freq * idx, t0);
+        modG.gain.exponentialRampToValueAtTime(Math.max(0.01, freq * idx * 0.015), t0 + dur * 0.55);
+        mod.connect(modG); modG.connect(car.frequency);
+        var g = ac.createGain();
+        var att = o.attack == null ? 0.004 : o.attack;
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(Math.max(0.0002, gain), t0 + att);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        car.connect(g);
+        out(g, o.reverb == null ? 0.42 : o.reverb, o.pan || 0);
+        car.start(t0); mod.start(t0);
+        car.stop(t0 + dur + 0.06); mod.stop(t0 + dur + 0.06);
+      } catch (e) {}
+    }
+
+    // granular firework crackle: many tiny band-passed noise sparks thinning out over time
+    function crackle(start, span, count, vol) {
+      for (var i = 0; i < count; i++) {
+        var when = start + Math.pow(Math.random(), 1.7) * span;
+        var dur = 0.018 + Math.random() * 0.045;
+        var f = 2200 + Math.random() * 3600;
+        var fade = 1 - 0.55 * (when - start) / span;
+        noise(dur, {
+          buf: 'white', type: 'bandpass', f0: f, f1: f * (0.5 + Math.random() * 0.4), q: 1.4,
+          gain: (0.022 + Math.random() * 0.05) * vol * fade, when: when, attack: 0.002, reverb: 0.3,
+          pan: (Math.random() * 2 - 1) * 0.7
+        });
+      }
+    }
+
     return {
       ensure: ensure,
       resume: resume,
       setEnabled: setEnabled,
       isEnabled: function () { return enabled; },
+      debugState: function () {
+        return { ctx: ac ? ac.state : 'none', enabled: enabled, played: played };
+      },
+      // ① 별 클릭 — 영롱한 크리스탈/하프 스파클 차임 (Cmaj9)
       chime: function () {
         if (!enabled || !ensure()) return;
-        resume();
-        [1046.5, 1318.5, 1568.0, 2093.0].forEach(function (f, i) {
-          note(f, 1.4, { type: 'sine', gain: 0.17, when: i * 0.07 });
-          note(f / 2, 1.0, { type: 'triangle', gain: 0.05, when: i * 0.07 });
-        });
-        noise(0.5, { gain: 0.04, f0: 8000, f1: 3000, type: 'highpass', when: 0.05 });
+        resume(); played.chime++;
+        tone(C5, 1.9, { type: 'sine', gain: 0.05, attack: 0.02, reverb: 0.4 });
+        var notes = [C6, E6, G6, B6, D7, E7, G7];
+        for (var i = 0; i < notes.length; i++) {
+          bell(notes[i], { when: 0.02 + i * 0.056, gain: 0.082 - i * 0.006, dur: 2.7 - i * 0.12, ratio: 3.5, index: 1.5 + i * 0.12, reverb: 0.5, pan: (i % 2 ? 1 : -1) * (0.14 + i * 0.03) });
+        }
+        // harp-like echoes underneath
+        bell(C5 * 2, { when: 0.34, gain: 0.05, dur: 1.7, ratio: 2.0, index: 1.3, reverb: 0.45 });
+        bell(G6, { when: 0.41, gain: 0.04, dur: 1.9, ratio: 2.0, index: 1.2, reverb: 0.5 });
+        // airy stardust
+        noise(0.9, { buf: 'white', type: 'highpass', f0: 6500, f1: 11000, q: 0.5, gain: 0.02, when: 0.05, attack: 0.08, reverb: 0.4 });
       },
+      // ② 카운트다운 3·2·1 — 시네마틱 소프트 펄스 + 글래스 틱
       tick: function (n) {
         if (!enabled || !ensure()) return;
-        if (n > 1) {
-          note(587.33, 0.22, { type: 'triangle', gain: 0.2 });
-          note(1174.66, 0.16, { type: 'sine', gain: 0.08 });
-        } else {
-          note(880, 0.36, { type: 'triangle', gain: 0.24 });
-          note(1760, 0.3, { type: 'sine', gain: 0.07 });
-          noise(0.45, { gain: 0.05, f0: 7000, f1: 2500, type: 'highpass' });
+        resume(); played.tick++;
+        var last = n <= 1;
+        var s = last ? 1.25 : 1;
+        tone(64, last ? 0.72 : 0.42, { type: 'sine', gain: 0.30 * s, slide: last ? 38 : 44, slideDur: last ? 0.6 : 0.32, attack: 0.02, reverb: 0.12 });
+        noise(0.36, { buf: 'brown', type: 'lowpass', f0: 520, f1: 120, q: 0.7, gain: 0.16 * s, attack: 0.02, reverb: 0.15 });
+        noise(0.28, { buf: 'pink', type: 'bandpass', f0: 1400, f1: 420, q: 0.9, gain: 0.045 * s, attack: 0.015, reverb: 0.2 });
+        tone(300, 0.2, { type: 'sine', gain: 0.07 * s, slide: 220, slideDur: 0.18, attack: 0.004, reverb: 0.25 });
+        noise(0.14, { buf: 'pink', type: 'bandpass', f0: 900, f1: 500, q: 1.1, gain: 0.045 * s, attack: 0.004, reverb: 0.3 });
+        bell(last ? E7 : A6, { when: 0.005, gain: 0.105 * (last ? 1.1 : 0.95), dur: last ? 1.6 : 1.2, ratio: 4.1, index: 1.2, reverb: 0.55 });
+        if (last) {
+          bell(C6, { when: 0.03, gain: 0.045, dur: 1.2, ratio: 3.5, index: 1.5, reverb: 0.5 });
+          bell(G6, { when: 0.10, gain: 0.04, dur: 1.1, ratio: 3.5, index: 1.5, reverb: 0.5 });
+          // soft air riser into the finale
+          noise(0.72, { buf: 'pink', type: 'bandpass', f0: 350, f1: 5200, q: 1.6, gain: 0.075, attack: 0.55, reverb: 0.25 });
         }
       },
+      // ③ 만개/폭죽 피날레 — 부드러운 서브베이스 붐 + 밤하늘 불꽃 질감
       boom: function () {
         if (!enabled || !ensure()) return;
-        noise(0.95, { gain: 0.4, f0: 2800, f1: 110, type: 'lowpass' });
-        noise(0.22, { gain: 0.18, f0: 9000, f1: 3200, type: 'highpass' });
-        note(118, 1.1, { type: 'sine', gain: 0.4, slide: 36 });
+        resume(); played.boom++;
+        tone(70, 1.9, { type: 'sine', gain: 0.55, slide: 34, slideDur: 0.9, attack: 0.015, reverb: 0.12 });
+        tone(140, 0.5, { type: 'sine', gain: 0.12, slide: 68, slideDur: 0.4, attack: 0.01, reverb: 0.1 });
+        noise(0.55, { buf: 'brown', type: 'lowpass', f0: 240, f1: 70, q: 0.7, gain: 0.36, attack: 0.008, reverb: 0.2 });
+        noise(0.8, { buf: 'pink', type: 'bandpass', f0: 1500, f1: 220, q: 0.7, gain: 0.30, attack: 0.006, reverb: 0.4 });
+        noise(2.4, { buf: 'white', type: 'highpass', f0: 4200, f1: 7000, q: 0.5, gain: 0.05, attack: 0.06, reverb: 0.45 });
+        crackle(0.06, 1.6, 46, 1);
       },
+      // 웅장하고 따뜻한 신스 패드 화음(Fmaj9→Cmaj9) + 하프/글래스 벨 아르페지오
       fanfare: function (delay) {
         if (!enabled || !ensure()) return;
+        resume(); played.fanfare++;
         var t = delay || 0;
-        [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568.0, 2093.0].forEach(function (f, i) {
-          note(f, 0.95, { type: 'triangle', gain: 0.11, when: t + i * 0.085 });
-          note(f * 2, 0.6, { type: 'sine', gain: 0.04, when: t + i * 0.085 });
-        });
-        note(130.81, 1.8, { type: 'triangle', gain: 0.2, when: t });
-        noise(1.2, { gain: 0.035, f0: 9000, f1: 5000, type: 'highpass', when: t + 0.1 });
+        var chords = [
+          { at: 0, notes: [F2, F3, A3, C4, E4, G4], root: F2, dur: 4.2 },
+          { at: 1.35, notes: [C3, G3, C4, E4, B4, D5], root: C3, dur: 4.0 }
+        ];
+        for (var c = 0; c < chords.length; c++) {
+          var ch = chords[c];
+          for (var i = 0; i < ch.notes.length; i++) {
+            var f = ch.notes[i];
+            var gn = (i === 0 ? 0.085 : 0.048) * (1 - i * 0.04);
+            tone(f, ch.dur, { type: 'triangle', gain: gn, when: t + ch.at, attack: 0.55, hold: ch.dur - 1.15, lp: 1300, lpTo: 2500, q: 0.5, detune: -5, reverb: 0.55 });
+            tone(f, ch.dur, { type: 'sine', gain: gn * 0.8, when: t + ch.at + 0.02, attack: 0.6, hold: ch.dur - 1.15, detune: 6, reverb: 0.55 });
+          }
+          tone(ch.root / 2, ch.dur * 0.9, { type: 'sine', gain: 0.11, when: t + ch.at, attack: 0.12, hold: ch.dur * 0.45, reverb: 0.15 });
+        }
+        // bell arpeggio (harp) over the Fmaj9
+        var arp = [C5, E5, G5, B5, D6, E6, G6, B6];
+        for (var k = 0; k < arp.length; k++) {
+          bell(arp[k], { when: t + 0.42 + k * 0.095, gain: 0.072 - k * 0.004, dur: 2.8 - k * 0.1, ratio: 2.0, index: 2.0, reverb: 0.5 });
+          if (k % 2 === 0) bell(arp[k] * 2, { when: t + 0.45 + k * 0.095, gain: 0.02, dur: 1.6, ratio: 3.5, index: 1.4, reverb: 0.55 });
+        }
+        // glass sparkle over the Cmaj9 resolve
+        var arp2 = [E6, G6, B6, D7, E7, G7];
+        for (var k2 = 0; k2 < arp2.length; k2++) {
+          bell(arp2[k2], { when: t + 1.45 + k2 * 0.075, gain: 0.045 - k2 * 0.003, dur: 2.2, ratio: 3.5, index: 1.6, reverb: 0.55 });
+        }
+        noise(2.8, { buf: 'white', type: 'highpass', f0: 6000, f1: 9000, q: 0.5, gain: 0.032, when: t + 0.05, attack: 0.35, reverb: 0.5 });
+        crackle(t + 0.3, 1.8, 26, 0.55);
       },
+      // ④ 폭죽 재발사 — 자연스러운 로켓 상승 휘슬 + 먼 하늘 울림
       launch: function () {
         if (!enabled || !ensure()) return;
-        var t = ac.currentTime; if (t - launchAt < 0.12) return; launchAt = t;
-        noise(0.4, { gain: 0.035, f0: 500, f1: 2200, type: 'bandpass', q: 2 });
+        var now = ac.currentTime; if (now - launchAt < 0.12) return; launchAt = now;
+        resume(); played.launch++;
+        var lpan = (Math.random() * 2 - 1) * 0.45;
+        noise(0.5, { buf: 'pink', type: 'bandpass', f0: 620, f1: 2500, q: 3.5, gain: 0.05, attack: 0.12, reverb: 0.3, pan: lpan });
+        noise(0.5, { buf: 'brown', type: 'lowpass', f0: 300, f1: 900, q: 0.6, gain: 0.07, attack: 0.1, reverb: 0.1 });
+        tone(1180, 0.42, { type: 'sine', gain: 0.007, slide: 2300, slideDur: 0.42, attack: 0.12, reverb: 0.35, pan: lpan });
       },
+      // 개별 폭죽 터짐 — 부드러운 저음 펌 + 크래클 + 잔향
       pop: function (strength) {
         if (!enabled || !ensure()) return;
-        var t = ac.currentTime; if (t - popAt < 0.13) return; popAt = t;
+        var now = ac.currentTime; if (now - popAt < 0.13) return; popAt = now;
+        resume(); played.pop++;
         var s = clamp(strength || 1, 0.5, 1.5);
-        noise(0.28, { gain: 0.085 * s, f0: 1900, f1: 170, type: 'bandpass', q: 0.8 });
-        noise(0.55, { gain: 0.03 * s, f0: 7500, f1: 3500, type: 'highpass', when: 0.02 });
+        var pan = (Math.random() * 2 - 1) * 0.55;
+        noise(0.32, { buf: 'brown', type: 'lowpass', f0: 320, f1: 80, q: 0.7, gain: 0.15 * s, attack: 0.006, reverb: 0.3, pan: pan * 0.4 });
+        tone(92, 0.34, { type: 'sine', gain: 0.06 * s, slide: 46, slideDur: 0.3, attack: 0.008, reverb: 0.15 });
+        noise(0.42, { buf: 'pink', type: 'bandpass', f0: 2100 + Math.random() * 900, f1: 260, q: 0.8, gain: 0.12 * s, attack: 0.004, reverb: 0.45, pan: pan });
+        crackle(0.04, 0.75, 14, 0.8 * s);
+        noise(1.0, { buf: 'white', type: 'highpass', f0: 4800, f1: 7500, q: 0.5, gain: 0.03 * s, attack: 0.03, reverb: 0.45, pan: pan });
       },
+      // ⑤ 버튼 클릭 — iOS 탭 느낌의 미세한 우드/글래스 클릭 (뮤지컬 비프 없음)
       click: function () {
         if (!enabled || !ensure()) return;
-        note(880, 0.07, { type: 'triangle', gain: 0.06 });
-        note(1320, 0.06, { type: 'sine', gain: 0.04, when: 0.02 });
+        resume(); played.click++;
+        noise(0.035, { buf: 'white', type: 'bandpass', f0: 2400, f1: 1500, q: 1.1, gain: 0.07, attack: 0.0015, reverb: 0.12 });
+        tone(760, 0.06, { type: 'sine', gain: 0.035, slide: 520, slideDur: 0.055, attack: 0.002, reverb: 0.1 });
+        tone(3100, 0.03, { type: 'sine', gain: 0.012, attack: 0.001, reverb: 0.15 });
       },
       error: function () {
         if (!enabled || !ensure()) return;
-        note(220, 0.16, { type: 'triangle', gain: 0.1 });
+        resume(); played.error++;
+        tone(196, 0.22, { type: 'sine', gain: 0.09, slide: 165, slideDur: 0.2, attack: 0.01, reverb: 0.2 });
       }
     };
   })();
@@ -1340,6 +1562,7 @@
     getParty: function () { return party; },
     getSparks: function () { return sparks.length; },
     getSender: function () { return sender; },
-    getMessage: function () { return message; }
+    getMessage: function () { return message; },
+    getAudio: function () { return Sound.debugState(); }
   };
 })();
