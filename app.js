@@ -1276,16 +1276,24 @@
     if (next) Sound.click();
   });
 
+  function autoGrow() {
+    msgInput.style.height = 'auto';
+    var h = Math.min(msgInput.scrollHeight, 132);
+    msgInput.style.height = h + 'px';
+  }
+
   chips.forEach(function (ch) {
     ch.addEventListener('click', function () {
       var key = ch.getAttribute('data-preset');
       chips.forEach(function (c) { c.classList.toggle('active', c === ch); });
       msgInput.value = PRESETS[key] || PRESETS.default;
+      autoGrow();
       Sound.click();
     });
   });
   nameInput.addEventListener('input', function () { nameInput.classList.remove('shake'); });
   msgInput.addEventListener('input', function () {
+    autoGrow();
     var v = msgInput.value;
     var matched = false;
     chips.forEach(function (c) {
@@ -1321,6 +1329,7 @@
   // ---------------------------------------------------------- boot
   buildSprites();
   layout();
+  autoGrow();
   MAX_SPARKS = narrow ? 780 : 1100;
   requestAnimationFrame(frame);
   document.documentElement.setAttribute('data-ready', '1');
