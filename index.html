@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#050818">
+<meta name="format-detection" content="telephone=no">
+<meta name="description" content="2027년 정미년 새해 깜짝 선물 — 별을 누르면 황금빛 트리가 켜지고 2027 폭죽이 터져요! 내 이름으로 링크를 만들어 카톡으로 보내 보세요.">
+<meta property="og:title" content="2027 새해 깜짝 선물이 도착했어요 🎆">
+<meta property="og:description" content="별을 눌러 반짝이는 새해 폭죽과 인사를 확인해 보세요!">
+<meta property="og:image" content="https://woncheollab.com/new-year-2027/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="2027 새해 깜짝 선물 — 황금빛 트리와 폭죽">
+<meta property="og:url" content="https://woncheollab.com/new-year-2027/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="원철프로그램연구소">
+<meta property="og:locale" content="ko_KR">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="2027 새해 깜짝 선물이 도착했어요 🎆">
+<meta name="twitter:description" content="별을 눌러 반짝이는 새해 폭죽과 인사를 확인해 보세요!">
+<meta name="twitter:image" content="https://woncheollab.com/new-year-2027/og-image.png">
+<title>2027 새해 깜짝 선물 🎆</title>
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon.svg">
+<link rel="stylesheet" href="./style.css?v=1.0.0">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+
+<header class="top" id="top">
+  <h1><span class="name" id="topName">이원철</span></h1>
+  <p class="sub">님이 새해 깜짝 선물을 남겼어요 🎆</p>
+</header>
+
+<button id="soundBtn" class="sound-btn" type="button" aria-label="소리 켜기/끄기" aria-pressed="true"><span id="soundIcon" aria-hidden="true">🔊</span></button>
+
+<div id="countdown" class="countdown" aria-hidden="true"><span id="countdownNum">3</span></div>
+
+<div id="balloon" class="balloon" aria-hidden="true">
+  <div class="balloon-float">
+    <div class="balloon-body"><span class="balloon-year">2027</span></div>
+    <div class="balloon-knot"></div>
+    <svg class="balloon-string" viewBox="0 0 40 90" preserveAspectRatio="none" aria-hidden="true"><path d="M20 0 C4 20 36 38 19 58 C9 72 24 80 20 90" fill="none" stroke="rgba(255,236,180,.55)" stroke-width="1.6" stroke-linecap="round"/></svg>
+    <div class="balloon-badge"><small>보낸 사람</small><b id="balloonName">이원철</b></div>
+  </div>
+</div>
+
+<button id="starBtn" class="star-btn" type="button" aria-label="별을 눌러 2027 새해 선물 열기">
+  <span class="star-wrap" id="starWrap">
+    <span class="star-halo"></span>
+    <span class="star-halo h2"></span>
+    <svg class="star-svg" viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="sg" cx="50%" cy="44%" r="62%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="38%" stop-color="#fff3c4"/>
+          <stop offset="72%" stop-color="#ffd15c"/>
+          <stop offset="100%" stop-color="#ff9d3c"/>
+        </radialGradient>
+      </defs>
+      <polygon points="50,4 61.2,34.6 93.8,35.8 68.1,55.9 77,87.2 50,69 23,87.2 31.9,55.9 6.2,35.8 38.8,34.6" fill="url(#sg)" stroke="#fff8dc" stroke-width="1.8" stroke-linejoin="round"/>
+      <polygon points="50,4 61.2,34.6 50,50 38.8,34.6" fill="#fff9e0" opacity=".92"/>
+      <polygon points="93.8,35.8 68.1,55.9 50,50 61.2,34.6" fill="#ffe9a4" opacity=".92"/>
+      <polygon points="77,87.2 50,69 50,50 68.1,55.9" fill="#ffc24a" opacity=".9"/>
+      <polygon points="23,87.2 31.9,55.9 50,50 50,69" fill="#ffb23e" opacity=".9"/>
+      <polygon points="6.2,35.8 38.8,34.6 50,50 31.9,55.9" fill="#f2a94a" opacity=".9"/>
+      <polygon points="50,50 61.2,34.6 68.1,55.9" fill="#ffe7a0" opacity=".65"/>
+      <polygon points="50,50 31.9,55.9 38.8,34.6" fill="#ffd780" opacity=".55"/>
+    </svg>
+  </span>
+  <span class="star-label">별을 눌러 보세요 ✨</span>
+</button>
+
+<section id="card" class="card" aria-label="2027 새해 인사 카드">
+  <p class="card-head">💌 <span id="cardFrom">이원철</span>님의 새해 인사</p>
+  <p class="card-msg" id="cardMsg"></p>
+  <div class="card-actions"><button id="reburst" type="button">🎆 다시 터뜨리기</button></div>
+  <div class="divider"></div>
+
+  <div class="maker">
+    <h2>✉️ 내 이름으로 보내기</h2>
+    <input id="nameInput" class="name-input" type="text" maxlength="20" autocomplete="name" enterkeyhint="next" placeholder="보내는 사람 이름 (예: 이원철)" aria-label="보내는 사람 이름">
+    <div class="chips" role="group" aria-label="덕담 프리셋">
+      <button type="button" class="chip active" data-preset="default">기본 덕담</button>
+      <button type="button" class="chip" data-preset="family">가족·친구</button>
+      <button type="button" class="chip" data-preset="biz">비즈니스</button>
+    </div>
+    <textarea id="msgInput" maxlength="140" rows="2" placeholder="새해 덕담을 직접 적어도 좋아요" aria-label="새해 덕담"></textarea>
+    <div class="form-actions">
+      <button id="copyBtn" class="btn primary" type="button">🔗 링크 만들기 · 복사</button>
+      <button id="shareBtn" class="btn ghost" type="button">공유하기</button>
+    </div>
+    <div class="link-out" id="linkOut" hidden>
+      <input id="linkField" type="text" readonly aria-label="내 새해 선물 링크">
+      <span class="link-hint">이 링크를 카톡에 붙여 보내면 돼요!</span>
+    </div>
+  </div>
+
+  <nav class="mini-links" aria-label="원철프로그램연구소 새해 추천">
+    <a href="https://woncheollab.com/k-lotto-fortune/" target="_blank" rel="noopener">🔮 2027 신년운세 · 복채로또</a>
+    <a href="https://woncheollab.com/online-temple/" target="_blank" rel="noopener">🏮 온라인 소원등 · 용궁사</a>
+  </nav>
+  <a class="search-cta" href="https://www.google.com/search?q=%EC%9B%90%EC%B2%A0%ED%94%84%EB%A1%9C%EA%B7%B8%EB%9E%A8%EC%97%B0%EA%B5%AC%EC%86%8C" target="_blank" rel="noopener" aria-label="구글에서 원철프로그램연구소 검색하기">
+    <span class="search-ico" aria-hidden="true">🔍</span>
+    <span class="search-txt">구글에서 <b>원철프로그램연구소</b> 검색하세요</span>
+  </a>
+  <p class="made">Made by 원철프로그램연구소</p>
+</section>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<noscript><div class="noscript">이 페이지는 JavaScript가 필요해요. 브라우저에서 JavaScript를 켜고 다시 열어 주세요 🎆</div></noscript>
+
+<script src="./app.js?v=1.0.0" defer></script>
+</body>
+</html>
